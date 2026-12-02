@@ -126,12 +126,12 @@ Com foco na integridade das informações socioassistenciais e na conformidade c
 
 ## 🖥️ Interface do Usuário
 
-A interface foi projetada com o framework **CustomTkinter** com alternador dinâmico de tema (*Dark Mode* / *Light Mode*) e janela modal de Guia Operacional integrada no cabeçalho:
+A interface (**Central de Operações GESUAS**) foi projetada com o framework **CustomTkinter**, contando com barra superior equipada com modal institucional (**Sobre**), **Guia Operacional (Como Usar / Guia)**, alternador dinâmico de tema (**Modo Escuro / Modo Claro**) e botão de encerramento de emergência (**Interromper Processamento**):
 
 | 🔍 Módulo 1: Auditoria Cadastral (PDFs vs GESUAS) | 🤖 Módulo 2: Robô de Lançamentos (Planilhas Excel) |
 | :---: | :---: |
 | ![Auditoria Cadastral](IMAGENS/aba_auditoria.png) | ![Robô de Lançamentos](IMAGENS/aba_automacao.png) |
-| *Varredura e validação cronológica de prontuários digitalizados com checkpoints de lote.* | *Processamento em lote de atendimentos com auditoria ativa, anti-duplicidade e saneamento.* |
+| *Varredura cronológica por Ano/Mês com gestão de checkpoints de lote e barra de progresso em tempo real.* | *Seleção dinâmica de planilhas e abas mensais com auditoria ativa, anti-duplicidade e saneamento cadastral.* |
 
 ---
 
@@ -253,19 +253,28 @@ Os resultados estarão prontos para uso no diretório `dist/`.
 
 ---
 
-## 👨‍💼 Autoria e Lotação Institucional
+## 👨‍💼 Autoria, Governança e Contexto Institucional
 
-* **Autor:** Juliano França da Mata  
-* **Cargo:** Agente Administrativo / Operador do Cadastro Único  
-* **Lotação:** CRAS Sul — Prefeitura Municipal de Campo Belo / MG  
-* **Contato:** `jfmatta@gmail.com`  
-* **Qualificação Técnica e Acadêmica:**  
-  * Bacharel em Ciência de Dados e Inteligência Artificial (UniDomBosco)  
-  * Tecnólogo em Gestão de Tecnologia da Informação (UniCesumar)  
-  * Técnico em Informática  
+Idealizado, arquitetado e desenvolvido por **Juliano França da Mata**, unindo mais de duas décadas de vivência prática em infraestrutura de TI à atuação direta na ponta da Política Nacional de Assistência Social (SUAS). O projeto nasce da observação real dos gargalos operacionais no atendimento ao cidadão, convertendo rotinas manuais repetitivas em processos auditáveis, seguros e orientados a dados.
+
+| Atributo | Detalhamento Institucional e Técnico |
+| :--- | :--- |
+| **Autor e Desenvolvedor** | **Juliano França da Mata** |
+| **Cargo e Atuação** | Agente Administrativo / Operador do Cadastro Único |
+| **Lotação Institucional** | **CRAS Sul** — Secretaria Municipal de Assistência Social (SMAS) • Prefeitura Municipal de Campo Belo / MG |
+| **Formação Acadêmica** | • Bacharel em **Ciência de Dados e Inteligência Artificial** (UniDomBosco)<br>• Tecnólogo em **Gestão de Tecnologia da Informação** (UniCesumar)<br>• Técnico em **Informática** (NET) |
+| **Experiência Técnica** | Infraestrutura de TI, suporte corporativo e redes (desde 2006), automação RPA, engenharia de dados em Python e Business Intelligence aplicados à gestão pública |
+| **Repositório e Contato** | [![GitHub](https://img.shields.io/badge/GitHub-JulianoMata-181717?style=flat&logo=github)](https://github.com/JulianoMata) &nbsp; [![E-mail](https://img.shields.io/badge/Contato-jfmatta%40gmail.com-D14836?style=flat&logo=gmail&logoColor=white)](mailto:jfmatta@gmail.com) |
+
+---
+
+## 🛡️ Conformidade Ética, LGPD e Propriedade Intelectual
+
+* **Sigilo e Proteção de Dados (Lei nº 13.709/2018 — LGPD):** A Suite GESUAS opera estritamente em ambiente local sobre sessões já autenticadas pelo operador autorizado. Nenhum dado pessoal, CPF, NIS ou composição familiar é transmitido para servidores externos, armazenado em nuvem ou versionado neste repositório.
+* **Natureza da Iniciativa:** Ferramenta desenvolvida como solução independente de produtividade e vigilância socioassistencial, sem vínculo comercial ou institucional com a desenvolvedora proprietária da plataforma GESUAS.
 
 ---
 
 ## 📜 Licença
 
-Este projeto é distribuído sob os termos da licença [MIT](LICENSE)
+Este projeto é distribuído sob os termos da licença **[MIT](LICENSE)** — consulte o arquivo de licença para detalhes sobre uso, modificação e redistribuição.
