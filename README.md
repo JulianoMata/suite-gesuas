@@ -3,7 +3,7 @@
 > **Vigilância Socioassistencial e Otimização Operacional do Cadastro Único**  
 > **CRAS Sul — Prefeitura Municipal de Campo Belo / MG**
 
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/) [![Playwright](https://img.shields.io/badge/RPA-Playwright-orange.svg)](https://playwright.dev/) [![CustomTkinter](https://img.shields.io/badge/GUI-CustomTkinter-2cc985.svg)](https://github.com/TomSchimansky/CustomTkinter) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/) [![Playwright](https://img.shields.io/badge/RPA-Playwright-orange.svg)](https://playwright.dev/) [![CustomTkinter](https://img.shields.io/badge/GUI-CustomTkinter-2cc985.svg)](https://github.com/TomSchimansky/CustomTkinter) [![License: All Rights Reserved](https://img.shields.io/badge/License-Todos%20os%20direitos%20reservados-red.svg)](LICENSE)
 
 ---
 
@@ -197,12 +197,14 @@ As pastas de armazenamento de resultados **não integram o versionamento estáti
 
 ---
 
-## 🚀 Como Executar o Projeto
+## 🚀 Como Executar o Projeto *(Uso Autorizado)*
+
+> **Aviso:** Conforme os termos do arquivo [LICENSE](LICENSE), a reprodução, modificação ou uso comercial deste software depende de autorização expressa do autor. As instruções abaixo destinam-se exclusivamente a ambientes autorizados e avaliação técnica.
 
 ### 1. Clonar o Repositório
 
 ```powershell
-git clone https://github.com/SEU_USUARIO/SUITE_GESUAS.git
+git clone [https://github.com/JulianoMata/SUITE_GESUAS.git](https://github.com/JulianoMata/SUITE_GESUAS.git)
 cd SUITE_GESUAS
 ```
 
@@ -262,7 +264,7 @@ Idealizado, arquitetado e desenvolvido por **Juliano França da Mata**, unindo m
 | **Autor e Desenvolvedor** | **Juliano França da Mata** |
 | **Cargo e Atuação** | Agente Administrativo / Operador do Cadastro Único |
 | **Lotação Institucional** | **CRAS Sul** — Secretaria Municipal de Assistência Social (SMAS) • Prefeitura Municipal de Campo Belo / MG |
-| **Formação Acadêmica** | • Bacharel em **Ciência de Dados e Inteligência Artificial** (UniDomBosco)<br>• Tecnólogo em **Gestão de Tecnologia da Informação** (UniCesumar)<br>• Técnico em **Informática** (NET) |
+| **Formação Acadêmica** | • Bacharel em **Ciência de Dados e Inteligência Artificial** (UniDomBosco) • Tecnólogo em **Gestão de Tecnologia da Informação** (UniCesumar) • Técnico em **Informática** (NET) |
 | **Experiência Técnica** | Infraestrutura de TI, suporte corporativo e redes (desde 2006), automação RPA, engenharia de dados em Python e Business Intelligence aplicados à gestão pública |
 | **Repositório e Contato** | [![GitHub](https://img.shields.io/badge/GitHub-JulianoMata-181717?style=flat&logo=github)](https://github.com/JulianoMata) &nbsp; [![E-mail](https://img.shields.io/badge/Contato-jfmatta%40gmail.com-D14836?style=flat&logo=gmail&logoColor=white)](mailto:jfmatta@gmail.com) |
 
@@ -277,4 +279,6 @@ Idealizado, arquitetado e desenvolvido por **Juliano França da Mata**, unindo m
 
 ## 📜 Licença
 
-Este projeto é distribuído sob os termos da licença **[MIT](LICENSE)** — consulte o arquivo de licença para detalhes sobre uso, modificação e redistribuição.
+**Copyright © 2026 Juliano França da Mata. Todos os direitos reservados.**
+
+Este projeto está disponível para visualização e avaliação técnica. A cópia, modificação, redistribuição ou uso comercial sem autorização expressa do autor são proibidos. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.
