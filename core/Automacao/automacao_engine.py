@@ -7,15 +7,16 @@ AUTORIA: Juliano França da Mata
 CARGO: Agente Administrativo / Operador do Cadastro Único - CRAS Sul (Campo Belo/MG)
 FORMAÇÃO: Bacharel em Ciência de Dados e Inteligência Artificial | Tecnólogo em Gestão de TI
 DESCRIÇÃO: Orquestra o pipeline de lançamentos da Suite GESUAS com:
-            - Auditoria ativa de linhas (não pula 'OK': abre e valida no histórico);
-            - Inclusão do Código Familiar se estiver em branco no GESUAS e pessoa for RF;
-            - Tipagem blindada contra falhas de float64 em colunas vazias;
-            - Tratamento para consultas sem código familiar (ex: excluídos / orientações);
-            - Política de não-regressão cadastral (preserva código mais recente existente);
-            - Tratamento ativo de modal de código duplicado com descarte gracioso;
-            - Encerramento cirúrgico com a 3ª opção isolada por índice direto;
-            - Gravação de checkboxes via botão 'Iniciar' na edição de atendimento;
-            - Retorno confiável à sanfona 'Buscar pessoa' e blindagem anti-overlay.
+- Auditoria ativa de linhas (não pula 'OK': abre e valida no histórico);
+- Inclusão do Código Familiar se estiver em branco no GESUAS e pessoa for RF;
+- Tratamento e normalização da coluna CONTATO (apaga se vazio, completa fixo com '0' após DDD e digita caractere por caractere), inclusive em atendimentos já existentes;
+- Tipagem blindada contra falhas de float64 em colunas vazias;
+- Tratamento para consultas sem código familiar (ex: excluídos / orientações);
+- Política de não-regressão cadastral (preserva código mais recente existente);
+- Tratamento ativo de modal de código duplicado com descarte gracioso;
+- Encerramento cirúrgico com a 3ª opção isolada por índice direto;
+- Gravação de checkboxes via botão 'Iniciar' na edição de atendimento;
+- Retorno confiável à sanfona 'Buscar pessoa' e blindagem anti-overlay.
 ========================================================================================
 """
 
@@ -42,6 +43,33 @@ def normalizar_texto(texto: str) -> str:
         return ""
     texto = unicodedata.normalize('NFKD', texto).encode('ASCII', 'ignore').decode('utf-8')
     return re.sub(r'\s+', ' ', texto).strip().upper()
+
+
+def normalizar_contato_planilha(contato_raw) -> str:
+    """
+    Higieniza o telefone/celular da coluna CONTATO:
+    - Se vazio/inválido, retorna "" (para apenas limpar o GESUAS).
+    - Se tiver 10 dígitos (fixo com DDD, ex: 3538322091), insere '0' após o DDD -> 35038322091.
+    - Se tiver 11 dígitos (celular com DDD), mantém como está.
+    """
+    if contato_raw is None or pd.isna(contato_raw):
+        return ""
+    texto = str(contato_raw).strip()
+    if not texto or texto.lower() in {"nan", "none", "nat"}:
+        return ""
+
+    # Remove decimais caso o Excel/Pandas leia como float (ex: 35999999999.0)
+    if re.match(r'^\d+\.0+$', texto):
+        texto = texto.split('.')[0]
+
+    digitos = re.sub(r'\D', '', texto).strip()
+    if not digitos:
+        return ""
+
+    if len(digitos) == 10:
+        digitos = f"{digitos[:2]}0{digitos[2:]}"
+
+    return digitos
 
 
 def eh_servico_visita_domiciliar(servico_raw: str, obs_raw: str = "") -> bool:
@@ -312,13 +340,16 @@ def obter_codigo_familiar_tela(page) -> str:
         return ""
 
 
-def aplicar_saneamento_editar_familia(page, cod_fam, eh_visita_rf: bool, fila, eh_rf: bool = True):
+def aplicar_saneamento_editar_familia(page, cod_fam, eh_visita_rf: bool, fila, eh_rf: bool = True, contato_planilha: str = ""):
     """
     Acessa 'Editar família' (botão abaixo à esquerda) para sanear:
     1. Código Familiar:
        - Se já houver 11 dígitos no GESUAS, preserva (não-regressão);
        - Se estiver em branco e a pessoa for RF, acrescenta o código da planilha;
-    2. Limpa telefones residenciais e celulares obsoletos;
+    2. Telefones / Contato:
+       - Sempre limpa telefones residenciais e celulares obsoletos primeiro;
+       - Se houver CONTATO na planilha, normaliza (fixo de 10 dígitos recebe '0' após o DDD)
+         e digita caractere por caractere no campo Celular;
     3. Define a Forma de Acesso;
     4. Trata alertas de duplicidade de código sem reter a camada de overlay.
     """
@@ -363,8 +394,9 @@ def aplicar_saneamento_editar_familia(page, cod_fam, eh_visita_rf: bool, fila, e
             else:
                 fila.put({"tipo": "log", "msg": "   -> [MEMBRO DEPENDENTE]: Código em branco no GESUAS não alterado por não ser RF.\n"})
 
-    # 2. Limpeza de Telefones Legados
-    fila.put({"tipo": "log", "msg": "   -> Limpando campo de telefone residencial / celular...\n"})
+    # 2. Telefones / Contato (Limpa legados e, se houver contato na planilha, digita caractere por caractere)
+    tel_limpo = normalizar_contato_planilha(contato_planilha)
+
     page.evaluate("""() => {
         const dialog = Array.from(document.querySelectorAll('.ui-dialog, div[role="dialog"]'))
                             .find(d => d.innerText.includes('Editar família'));
@@ -379,7 +411,46 @@ def aplicar_saneamento_editar_familia(page, cod_fam, eh_visita_rf: bool, fila, e
             }
         });
     }""")
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(150)
+
+    if len(tel_limpo) == 11:
+        fila.put({"tipo": "log", "msg": f"   -> Digitando Contato ({tel_limpo}) no campo Celular...\n"})
+
+        marcou_alvo = page.evaluate("""() => {
+            const dialog = Array.from(document.querySelectorAll('.ui-dialog, div[role="dialog"]'))
+                                .find(d => d.innerText.includes('Editar família'));
+            if (!dialog) return false;
+
+            const inputs = Array.from(dialog.querySelectorAll('input[type="text"]'));
+            inputs.forEach(i => i.removeAttribute('data-robo-contato'));
+
+            const alvo = inputs.find(inp => {
+                const rotulo = (inp.closest('tr, div') ? inp.closest('tr, div').innerText : '').toUpperCase();
+                return rotulo.includes('CELULAR');
+            }) || inputs.find(inp => {
+                const rotulo = (inp.closest('tr, div') ? inp.closest('tr, div').innerText : '').toUpperCase();
+                return rotulo.includes('TELEFONE');
+            });
+
+            if (alvo) {
+                alvo.setAttribute('data-robo-contato', 'true');
+                return true;
+            }
+            return false;
+        }""")
+
+        if marcou_alvo:
+            campo_cel = page.locator("input[data-robo-contato='true']").first
+            campo_cel.click()
+            campo_cel.press("Control+A")
+            campo_cel.press("Backspace")
+            campo_cel.type(tel_limpo, delay=40)
+            campo_cel.press("Tab")
+            page.wait_for_timeout(200)
+        else:
+            fila.put({"tipo": "log", "msg": "   -> [AVISO] Campo de Celular/Telefone não localizado no diálogo.\n"})
+    else:
+        fila.put({"tipo": "log", "msg": "   -> Limpando campo de telefone residencial / celular (vazio ou sem padrão na planilha)...\n"})
 
     # 3. Forma de Acesso
     termo_acesso = "Busca Ativa realizada pela equipe da unidade" if eh_visita_rf else "Por demanda espontânea"
@@ -493,7 +564,7 @@ def encerrar_atendimento_ativo(page, fila):
     fechar_todas_modais_ativas(page)
 
 
-def sanear_consulta_ultimo_atendimento(page, cod_fam_planilha, fila) -> str:
+def sanear_consulta_ultimo_atendimento(page, cod_fam_planilha, fila, contato_planilha: str = "") -> str:
     """
     Exclusivo para CONSULTA realizada pelo RF:
     1. Compara o Código Familiar da tela com o da planilha.
@@ -555,18 +626,19 @@ def sanear_consulta_ultimo_atendimento(page, cod_fam_planilha, fila) -> str:
     page.wait_for_timeout(1800)
     fechar_todas_modais_ativas(page)
 
-    aplicar_saneamento_editar_familia(page, cod_planilha_limpo, eh_visita_rf=False, fila=fila, eh_rf=True)
+    aplicar_saneamento_editar_familia(page, cod_planilha_limpo, eh_visita_rf=False, fila=fila, eh_rf=True, contato_planilha=contato_planilha)
     encerrar_atendimento_ativo(page, fila)
     retornar_para_busca(page)
 
     return "Consulta - Código Familiar saneado no último atendimento"
 
 
-def checar_duplicidade_e_adequar_visita(page, data_hora_str, data_atend, hora_atend, eh_visita_rf: bool, cod_fam: str, eh_rf: bool, fila=None) -> tuple[bool, str]:
+def checar_duplicidade_e_adequar_visita(page, data_hora_str, data_atend, hora_atend, eh_visita_rf: bool, cod_fam: str, eh_rf: bool, fila=None, contato_planilha: str = "") -> tuple[bool, str]:
     """
     Verifica se o atendimento já consta no histórico de 'Editar um Atendimento'.
     - Se for Visita Domiciliar pré-existente com RF: reabre, marca checkboxes e grava;
     - Se o Código Familiar estiver em branco no GESUAS e for RF, aproveita para sanear o código;
+    - Se houver CONTATO válido na planilha (11 dígitos após normalização), aproveita para atualizar o telefone;
     - Retorna se já existe e o diagnóstico detalhado.
     """
     def log(msg):
@@ -640,6 +712,10 @@ def checar_duplicidade_e_adequar_visita(page, data_hora_str, data_atend, hora_at
         cod_planilha_limpo = re.sub(r'\D', '', str(cod_fam)).strip() if cod_fam and str(cod_fam).lower() not in ['nan', 'none'] else ""
         precisa_sanear_codigo = (not cod_tela and len(cod_planilha_limpo) == 11 and eh_rf)
 
+        # 3. Verifica se há contato válido na planilha para atualizar mesmo em atendimento já existente
+        tel_planilha_limpo = normalizar_contato_planilha(contato_planilha)
+        precisa_atualizar_contato = (len(tel_planilha_limpo) == 11)
+
         if eh_visita_rf:
             log("   -> Marcando checkboxes 'Visita Domiciliar' e 'Busca Ativa'...\n")
             page.evaluate("""() => {
@@ -670,13 +746,19 @@ def checar_duplicidade_e_adequar_visita(page, data_hora_str, data_atend, hora_at
             page.wait_for_timeout(2000)
             fechar_todas_modais_ativas(page)
 
-            aplicar_saneamento_editar_familia(page, cod_fam, eh_visita_rf=True, fila=fila, eh_rf=eh_rf)
+            aplicar_saneamento_editar_familia(page, cod_fam, eh_visita_rf=True, fila=fila, eh_rf=eh_rf, contato_planilha=contato_planilha)
             encerrar_atendimento_ativo(page, fila)
             diag_visita = "Visita Domiciliar confirmada e saneada no GESUAS"
 
-        elif precisa_sanear_codigo:
-            log("   -> [SANEAMENTO]: Atendimento existente localizado e Código Familiar em branco no GESUAS. Saneando família...\n")
-            # Clica em Iniciar para vincular
+        elif precisa_sanear_codigo or precisa_atualizar_contato:
+            if precisa_sanear_codigo and precisa_atualizar_contato:
+                motivo = "Código Familiar em branco e atualização de Contato"
+            elif precisa_sanear_codigo:
+                motivo = "Código Familiar em branco"
+            else:
+                motivo = "atualização de Contato"
+
+            log(f"   -> [SANEAMENTO]: Atendimento existente localizado ({motivo}). Saneando família...\n")
             page.evaluate("""() => {
                 const modais = Array.from(document.querySelectorAll('.ui-dialog:not([style*="display: none"])'));
                 for (const m of modais) {
@@ -690,9 +772,9 @@ def checar_duplicidade_e_adequar_visita(page, data_hora_str, data_atend, hora_at
             page.wait_for_timeout(1800)
             fechar_todas_modais_ativas(page)
 
-            aplicar_saneamento_editar_familia(page, cod_fam, eh_visita_rf=False, fila=fila, eh_rf=True)
+            aplicar_saneamento_editar_familia(page, cod_fam, eh_visita_rf=False, fila=fila, eh_rf=eh_rf, contato_planilha=contato_planilha)
             encerrar_atendimento_ativo(page, fila)
-            diag_visita = "Atendimento existente (Código Familiar preenchido para RF)"
+            diag_visita = f"Atendimento existente ({motivo})"
 
         else:
             log("   -> Atendimento comum já existente auditado. Fechando histórico...\n")
@@ -707,7 +789,7 @@ def checar_duplicidade_e_adequar_visita(page, data_hora_str, data_atend, hora_at
     return False, ""
 
 
-def registrar_atendimento_completo(page, data_hora_str, nome, cod_fam_planilha, servico_planilha, obs_planilha, cpf_municipe, fila):
+def registrar_atendimento_completo(page, data_hora_str, nome, cod_fam_planilha, servico_planilha, obs_planilha, cpf_municipe, fila, contato_planilha: str = ""):
     """Executa o ciclo completo de lançamento novo (incluindo INCLUSAO e ATUALIZACAO)."""
     fechar_todas_modais_ativas(page)
 
@@ -800,7 +882,7 @@ def registrar_atendimento_completo(page, data_hora_str, nome, cod_fam_planilha, 
     btn_iniciar_modal.click()
     page.wait_for_timeout(2000)
 
-    aplicar_saneamento_editar_familia(page, cod_fam_planilha, eh_visita_rf=eh_visita_rf, fila=fila, eh_rf=eh_rf)
+    aplicar_saneamento_editar_familia(page, cod_fam_planilha, eh_visita_rf=eh_visita_rf, fila=fila, eh_rf=eh_rf, contato_planilha=contato_planilha)
     encerrar_atendimento_ativo(page, fila)
     retornar_para_busca(page)
 
@@ -840,8 +922,9 @@ def processar_automacao(caminho_planilha, pasta_destino_base, nome_aba, evento_l
         col_hora = next((c for c in df.columns if "HORA" in str(c).upper()), "HORAS")
         col_gesuas = next((c for c in df.columns if "GESUAS" in str(c).upper()), "GESUAS")
         col_obs_orig = next((c for c in df.columns if "OBS" in str(c).upper() or "VISITA" in str(c).upper()), "OBS")
+        col_contato = next((c for c in df.columns if "CONTATO" in str(c).upper() or "TELEFONE" in str(c).upper() or "CELULAR" in str(c).upper()), "CONTATO")
 
-        colunas_criticas = [col_gesuas, col_cod_fam, col_cpf, col_nome, col_servico, col_obs_orig]
+        colunas_criticas = [col_gesuas, col_cod_fam, col_cpf, col_nome, col_servico, col_obs_orig, col_contato]
         for c in colunas_criticas:
             if c in df.columns:
                 df[c] = df[c].astype(object)
@@ -907,6 +990,10 @@ def processar_automacao(caminho_planilha, pasta_destino_base, nome_aba, evento_l
                 if obs_planilha.lower() in ['nan', 'none']:
                     obs_planilha = ""
 
+                contato_planilha = str(linha.get(col_contato, '')).strip() if col_contato in df.columns else ""
+                if contato_planilha.lower() in ['nan', 'none', 'nat']:
+                    contato_planilha = ""
+
                 if not data_atend or not servico or servico in ['NAN', 'NONE']:
                     fila.put({"tipo": "log", "msg": f"\n[{num_linha}/{total_linhas}] Linha {num_linha}: Dados incompletos. A ignorar...\n"})
                     notificar_progresso()
@@ -916,7 +1003,7 @@ def processar_automacao(caminho_planilha, pasta_destino_base, nome_aba, evento_l
                 status_gesuas_atual = str(linha.get(col_gesuas, '')).strip().upper()
 
                 fila.put({"tipo": "log", "msg": f"\n[{num_linha}/{total_linhas}] Linha {num_linha}: {nome_municipe}\n"})
-                fila.put({"tipo": "log", "msg": f" -> CPF: {cpf_raw} | Serviço: {servico} | Obs: {obs_planilha} | Data: {data_hora_str}\n"})
+                fila.put({"tipo": "log", "msg": f" -> CPF: {cpf_raw} | Serviço: {servico} | Obs: {obs_planilha} | Contato: {contato_planilha or '(vazio)'} | Data: {data_hora_str}\n"})
 
                 eh_visita_planilha = eh_servico_visita_domiciliar(servico, obs_planilha)
 
@@ -953,7 +1040,7 @@ def processar_automacao(caminho_planilha, pasta_destino_base, nome_aba, evento_l
                             eh_rf, nome_rf_tela = verificar_titularidade_rf(page, cpf_raw, nome_municipe)
                             if eh_rf:
                                 fila.put({"tipo": "log", "msg": f" -> [CONSULTA / RF]: Munícipe é o RF ({nome_rf_tela}). Saneando cadastro...\n"})
-                                diag_consulta = sanear_consulta_ultimo_atendimento(page, cod_limpo, fila)
+                                diag_consulta = sanear_consulta_ultimo_atendimento(page, cod_limpo, fila, contato_planilha=contato_planilha)
                             else:
                                 fila.put({"tipo": "log", "msg": f" -> [CONSULTA / NÃO-RF]: Munícipe não é o RF ({nome_rf_tela}). Código não alterado.\n"})
                                 retornar_para_busca(page)
@@ -1037,7 +1124,7 @@ def processar_automacao(caminho_planilha, pasta_destino_base, nome_aba, evento_l
 
                 # 4. Verificação de atendimento pré-existente no histórico do GESUAS
                 ja_tem, diag_visita = checar_duplicidade_e_adequar_visita(
-                    page, data_hora_str, data_atend, hora_atend, eh_visita_rf, cod_fam_planilha, eh_rf=eh_rf, fila=fila
+                    page, data_hora_str, data_atend, hora_atend, eh_visita_rf, cod_fam_planilha, eh_rf=eh_rf, fila=fila, contato_planilha=contato_planilha
                 )
 
                 if ja_tem:
@@ -1065,7 +1152,9 @@ def processar_automacao(caminho_planilha, pasta_destino_base, nome_aba, evento_l
 
                 fila.put({"tipo": "log", "msg": f" -> [LANÇAMENTO]: A registrar atendimento de {servico} ({data_hora_str})...\n"})
                 try:
-                    obs_membro = registrar_atendimento_completo(page, data_hora_str, nome_municipe, cod_fam_planilha, servico, obs_planilha, cpf_raw, fila)
+                    obs_membro = registrar_atendimento_completo(
+                        page, data_hora_str, nome_municipe, cod_fam_planilha, servico, obs_planilha, cpf_raw, fila, contato_planilha=contato_planilha
+                    )
                     df.at[idx, col_gesuas] = "OK"
                     alteracoes_feitas = True
                     fila.put({"tipo": "log", "msg": f" -> [SUCESSO]: Atendimento registrado e encerrado no GESUAS com êxito!\n"})
